@@ -1,0 +1,117 @@
+<header>
+  <h1>JWT Playground</h1>
+  <p>Log in on one backend, call either backend with the token, and watch what happens.</p>
+</header>
+
+<ol class="flow">
+  <li><b>1. Login</b> Angular sends username + password</li>
+  <li><b>2. Sign</b> Server creates <code>header.payload.signature</code> with its secret key</li>
+  <li><b>3. Store</b> Angular keeps the token (localStorage)</li>
+  <li><b>4. Send</b> Interceptor adds <code>Authorization: Bearer …</code></li>
+  <li><b>5. Verify</b> Server re-checks signature, expiry, issuer, audience. No session lookup.</li>
+</ol>
+
+<main>
+  <!-- ============ LEFT: login + token ============ -->
+  <section class="card">
+    <h2>① Get a token</h2>
+
+    <label>Log in at
+      <select [(ngModel)]="loginBackend">
+        @for (b of backends; track b.id) { <option [ngValue]="b">{{ b.label }} ({{ b.url }})</option> }
+      </select>
+    </label>
+    <div class="row">
+      <label>User
+        <select [(ngModel)]="username">
+          <option value="alice">alice (role: admin)</option>
+          <option value="bob">bob (role: user)</option>
+        </select>
+      </label>
+      <label>Password <input [(ngModel)]="password" type="text"></label>
+    </div>
+    <div class="row">
+      <button class="primary" (click)="login()">Login</button>
+      <button (click)="auth.logout()" [disabled]="!auth.token()">Logout</button>
+    </div>
+    @if (loginError()) { <p class="error">{{ loginError() }}</p> }
+
+    @if (auth.token(); as token) {
+      <h3>Encoded token</h3>
+      <p class="token">
+        <span class="h">{{ auth.parts()[0] }}</span>.<span class="p">{{ auth.parts()[1] }}</span>.<span class="s">{{ auth.parts()[2] }}</span>
+      </p>
+
+      <div class="decoded">
+        <div>
+          <h4 class="h">Header</h4>
+          <pre>{{ auth.header() | json }}</pre>
+        </div>
+        <div>
+          <h4 class="p">Payload (claims)</h4>
+          <pre>{{ auth.payload() | json }}</pre>
+        </div>
+        <div>
+          <h4 class="s">Signature</h4>
+          <pre>HMACSHA256(
+  base64url(header) + "." +
+  base64url(payload),
+  SECRET_KEY
+)</pre>
+          <small>Only the servers know the secret. Anyone can <i>read</i> the payload, so never put secrets in it.</small>
+        </div>
+      </div>
+
+      <p class="meta">
+        Issued by <b>{{ auth.payload()?.['issued_by'] }}</b> ·
+        issued {{ formatTime(auth.payload()?.['iat']) }} ·
+        expires {{ formatTime(auth.payload()?.['exp']) }}
+        @if (secondsLeft() !== null) {
+          · <b [class.error]="secondsLeft() === 0">{{ secondsLeft() === 0 ? 'EXPIRED' : secondsLeft() + 's left' }}</b>
+        }
+      </p>
+
+      <button class="danger" (click)="auth.tamper()">Tamper: set role = "admin" without re-signing</button>
+    }
+  </section>
+
+  <!-- ============ RIGHT: call APIs ============ -->
+  <section class="card">
+    <h2>② Call an API</h2>
+
+    <label>Send requests to
+      <select [(ngModel)]="apiBackend">
+        @for (b of backends; track b.id) { <option [ngValue]="b">{{ b.label }} ({{ b.url }})</option> }
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" [ngModel]="auth.sendToken()" (ngModelChange)="auth.sendToken.set($event)">
+      Attach <code>Authorization: Bearer</code> header
+    </label>
+
+    <div class="row">
+      <button (click)="call('/api/public')">GET /api/public</button>
+      <button (click)="call('/api/profile')">GET /api/profile 🔒</button>
+      <button (click)="call('/api/admin')">GET /api/admin 🔒 admin</button>
+    </div>
+
+    <p class="hint">
+      Try it: log in on FastAPI, then call .NET. It works because both share the same secret, issuer and audience.
+      Log in as <b>bob</b> and call /api/admin to get <b>403</b>. Tamper the token to get <b>401</b>.
+    </p>
+
+    <h3>Responses</h3>
+    @for (e of log(); track $index) {
+      <div class="log" [class.ok]="e.status === 200" [class.bad]="e.status !== 200">
+        <div class="log-head">
+          <span class="status">{{ e.status || 'ERR' }}</span>
+          <span>{{ e.method }} {{ e.url }}</span>
+          <span class="muted">{{ e.sentToken ? 'with token' : 'no token' }} · {{ e.time }}</span>
+        </div>
+        <pre>{{ e.body | json }}</pre>
+      </div>
+    } @empty {
+      <p class="muted">No requests yet.</p>
+    }
+  </section>
+</main>

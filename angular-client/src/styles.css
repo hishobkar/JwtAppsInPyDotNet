@@ -1,0 +1,22 @@
+:root {
+  --bg: #0f1117;
+  --panel: #171a23;
+  --border: #2a2f3d;
+  --text: #e6e8ee;
+  --muted: #9aa3b5;
+  --accent: #7c8cff;
+  --good: #34d399;
+  --bad: #f87171;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+code { font-family: var(--mono); font-size: .9em; color: var(--accent); }
+
+input, select, button { font: inherit; font-size: 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 8px 10px; }
+button { cursor: pointer; background: #222736; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #0b0d14; font-weight: 600; }
+button.danger { border-color: var(--bad); color: var(--bad); }
